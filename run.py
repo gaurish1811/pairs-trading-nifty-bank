@@ -16,7 +16,7 @@ import yfinance as yf
 from src.pairs import find_pairs
 from src.strategy import Params, backtest_pair
 
-# Nifty Bank constituents (check niftyindices.com for the current list)
+# Nifty Bank stocks (list may change, check niftyindices.com)
 BANKS = ["HDFCBANK", "ICICIBANK", "KOTAKBANK", "AXISBANK", "SBIN", "INDUSINDBK",
          "BANKBARODA", "PNB", "FEDERALBNK", "IDFCFIRSTB", "AUBANK", "CANBK"]
 OUT = Path("results")
@@ -55,7 +55,7 @@ def main() -> None:
         return
 
     p = Params()
-    # Include `window` days before the split so rolling stats are warm at the start
+    # start a bit before the split so rolling windows are filled
     warm_start = prices.index[max(0, prices.index.get_indexer([pd.Timestamp(args.split)], method="bfill")[0] - p.window)]
     trading = prices.loc[warm_start:]
 
@@ -70,7 +70,7 @@ def main() -> None:
         print(f"{name}: {len(res['trades'])} trades")
 
     returns = pd.DataFrame(rets)
-    portfolio = returns.mean(axis=1)          # equal capital per pair
+    portfolio = returns.mean(axis=1)  # equal weight across pairs
     table = pd.DataFrame({k: stats(v) for k, v in returns.items()} | {"Portfolio": stats(portfolio)})
     print("\nOut-of-sample performance:\n", table.round(3).to_string())
     table.to_csv(OUT / "performance.csv")

@@ -1,9 +1,4 @@
-"""Pair selection with the Engle-Granger cointegration test.
-
-Two price series are cointegrated if some linear combination of them is
-stationary, i.e. the spread y - beta*x - alpha tends to revert to a mean.
-We test log prices on a formation (in-sample) window only.
-"""
+"""Find cointegrated pairs (Engle-Granger) on the formation window."""
 from __future__ import annotations
 
 from itertools import combinations
@@ -15,8 +10,7 @@ from statsmodels.tsa.stattools import adfuller, coint
 
 
 def half_life(spread: pd.Series) -> float:
-    """Mean-reversion half-life in days from an AR(1) fit on the spread:
-    d(spread_t) = lambda * spread_{t-1} + e  ->  half-life = -ln(2) / lambda."""
+    # AR(1) on the spread: half life = -ln2 / lambda
     s = spread.dropna()
     lagged = s.shift(1).dropna()
     delta = s.diff().dropna()
@@ -26,14 +20,12 @@ def half_life(spread: pd.Series) -> float:
 
 
 def hedge_ratio(y: pd.Series, x: pd.Series) -> tuple[float, float]:
-    """OLS: y = alpha + beta * x."""
     model = sm.OLS(y, sm.add_constant(x)).fit()
     return float(model.params.iloc[1]), float(model.params.iloc[0])
 
 
 def find_pairs(log_prices: pd.DataFrame, pvalue_max: float = 0.05,
                min_corr: float = 0.7, max_half_life: float = 60) -> pd.DataFrame:
-    """Test every pair; keep cointegrated, correlated, fast-reverting ones."""
     rows = []
     for a, b in combinations(log_prices.columns, 2):
         df = log_prices[[a, b]].dropna()
@@ -42,7 +34,7 @@ def find_pairs(log_prices: pd.DataFrame, pvalue_max: float = 0.05,
         corr = df[a].corr(df[b])
         if corr < min_corr:
             continue
-        # Engle-Granger in both directions; keep the stronger one
+        # test both directions, keep the lower p-value
         p_ab = coint(df[a], df[b])[1]
         p_ba = coint(df[b], df[a])[1]
         y, x, p = (a, b, p_ab) if p_ab <= p_ba else (b, a, p_ba)
